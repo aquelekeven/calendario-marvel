@@ -35,9 +35,12 @@ function save(){
 }
 function notify(msg){clearTimeout(timer);$('output').textContent=msg;$('output').hidden=false;timer=setTimeout(()=>$('output').hidden=true,3300)}
 const idx=()=>state.mes??now(), group=()=>state.lista[tab===2?13:idx()]
+const widths=new Map()
 function meter(title,a){
  const n=count(a),p=a.length?n/a.length*100:0
- return '<div class="meter">'+title+'<span>'+n+' de '+a.length+' &nbsp;·&nbsp; '+Math.round(p)+'%</span></div><div class="track"><div style="width:'+p+'%;'+(p===100?'background:var(--green)':'')+'"></div></div>'
+ const from=(widths.get(title)??0)/(p||1)
+ widths.set(title,p)
+ return '<div class="meter">'+title+'<span>'+n+' de '+a.length+' &nbsp;·&nbsp; '+Math.round(p)+'%</span></div><div class="track"><div style="--from:'+from+';width:'+p+'%;'+(p===100?'background:var(--green)':'')+'"></div></div>'
 }
 function clock(){
  let d=new Date(),days=(Date.parse(state.estreia)-Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()))/86400000
@@ -45,10 +48,43 @@ function clock(){
 }
 const btn=(cmd,txt,cls='',label='',off=false)=>'<button type="button" data-c="'+cmd+'" class="'+cls+'" '+(label?'aria-label="'+esc(label)+'"':'')+(off?' disabled':'')+'>'+txt+'</button>'
 const navMonth=()=>'<div class="row">'+btn('prev',icon('left'),'','Mês anterior',idx()===0)+btn('months',month(idx())+icon('down'),'center')+btn('next',icon('right'),'','Próximo mês',idx()===12)+'</div>'
+const catalog=new Map(agenda.flatMap(m=>m.itens).map((t,k)=>[t.nome,k]))
+const cover=t=>catalog.get(t?.nome)
+const asset=(k,type)=>'art/'+(k===45&&type==='b'?35:k===55?53:k===54?20:k)+type+'.webp'
+const selections=new WeakMap()
+let previous,prevTab,prevItem
+function spotlight(a,i){
+ const t=a[i],k=cover(t),spot=$('#spot')
+ if(!t){spot.innerHTML='';return}
+ const type=k===54||k===55?'Revisão':t.ep?'Série • '+t.ep+' episódios':'Filme'
+ const same=prevItem===t
+ if(!same){
+  spot.innerHTML=(k==null?'':'<img class="scene" alt="" src="'+asset(k,'b')+'">')+
+  '<div class="copy"><small>'+type+'</small><h1>'+esc(t.nome)+'</h1><div id="actions"></div></div>'
+  prevItem=t
+ }
+ $('#actions').innerHTML=btn('toggle:'+i,icon('check')+(done(t)?'Concluído':'Marcar como visto'),done(t)?'done':'',done(t)?'Desmarcar '+t.nome:'Marcar '+t.nome+' como visto')+
+ (t.ep?btn('eps:'+i,t.vistos.length+'/'+t.ep+' ep.','ep','Episódios de '+t.nome):'')+btn('edit:'+i,icon('more'),'','Editar '+t.nome)
+}
+function cards(a,selected){
+ return a.map((t,i)=>{
+ const k=cover(t),chosen=t===selected
+ return '<button data-c="choose:'+i+'" class="poster" aria-pressed="'+chosen+'" aria-label="'+esc(t.nome)+'">'+
+ '<span class="frame">'+(k==null?icon('film'):'<img alt="" src="'+asset(k,'p')+'">')+
+ (k===54||k===55?'<b>REVISÃO</b>':'')+(done(t)?'<i>'+icon('check')+'</i>':'')+
+ (t.ep?'<u style="width:'+countEpisodes(t)+'%"></u>':'')+'</span><span class="caption">'+esc(t.nome)+'</span></button>'
+ }).join('')
+}
+const countEpisodes=t=>100*t.vistos.length/t.ep
 function render(){
  clock()
  let m=group(),a=m.itens,all=state.lista.slice(0,13).flatMap(m=>m.itens)
- $('#hero').hidden=tab!==0
+ const changed=previous!==m||prevTab!==tab
+ const left=changed?0:($('.rail')?.scrollLeft||0)
+ previous=m;prevTab=tab
+ if(changed&& !matchMedia('(prefers-reduced-motion: reduce)').matches) main.animate([{opacity:.3,transform:'translateY(9px)'},{opacity:1,transform:'none'}],{duration:250})
+ $('#hero').hidden=!(tab===0||tab===2)||!a.length
+ if(!a.length)prevItem=null
  $('#total').innerHTML=meter('Progresso da maratona',all)
  $('nav').innerHTML=['Maratona','Meses','Extras','Notas'].map((x,i)=>btn('tab:'+i,icon(['film','cal','star','note'][i])+x,i===tab?'active':'')).join('')
  if(tab===1){
@@ -62,11 +98,18 @@ function render(){
   $('#global').oninput=e=>{state.notas=e.target.value;save()}
   return
  }
+ let selected=selections.get(m)
+ if(!a.includes(selected))selected=a.find(t=>!done(t))||a[0]
+ selections.set(m,selected)
+ spotlight(a,a.indexOf(selected))
  main.innerHTML=(tab===2?'<h2>Extras</h2><p>Os extras não entram na meta da maratona.</p>':navMonth())+
  '<div style="margin-top:12px">'+meter(esc(m.tema),a)+'</div>'+
  (a.length&&a.every(done)?'<div class="win">✓ Vocês conseguiram!</div>':'')+
- '<div class="group">'+a.map((t,i)=>'<article>'+btn('toggle:'+i,'<span class="circle">'+(done(t)?icon('check'):'')+'</span><span class="name">'+esc(t.nome)+'</span>','check '+(done(t)?'done':''),(done(t)?'Desmarcar ':'Concluir ')+t.nome)+(t.ep?btn('eps:'+i,t.vistos.length+'/'+t.ep+' ep.','ep','Episódios de '+t.nome):'')+btn('edit:'+i,icon('more'),'muted','Editar '+t.nome)+'</article>').join('')+'</div>'+
+ '<div class="rail">'+cards(a,selected)+'</div>'+
  '<div class="flex">'+btn('add','＋ Adicionar','link')+(tab===0&&idx()<12&&a.some(t=>!done(t))?btn('move','Transferir pendentes','muted'):'')+'</div>'
+ const rail=$('.rail'),item=$('.poster[aria-pressed=true]')
+ rail.scrollLeft=left
+ if(item&&(changed||item.offsetLeft<left||item.offsetLeft+item.offsetWidth>left+rail.clientWidth))rail.scrollLeft=item.offsetLeft-12
 }
 function modal(title,body){
  dialog.innerHTML='<div class="row"><h2>'+esc(title)+'</h2>'+btn('close',icon('x'),'','Fechar')+'</div>'+body
@@ -86,7 +129,7 @@ function editor(i){
   if(t&&t.vistos.some(n=>n>(ep||1))&&!confirm('Descartar as marcações acima do novo limite?'))return
   if(t)a.splice(i,1)
   a.splice(t?Number(f.get('pos'))-1:a.length,0,{nome,ep,vistos:(t?.vistos||[]).filter(n=>n<=(ep||1))})
-  dialog.close();save();render()
+  selections.set(group(),a[t?Number(f.get('pos'))-1:a.length-1]);dialog.close();save();render()
  }
 }
 $('#settings').innerHTML=icon('settings')
@@ -116,6 +159,13 @@ document.addEventListener('click',async e=>{
  case 'auto':state.mes=null;if(tab===1)tab=0;dialog.close();break
  case 'prev':state.mes=idx()-1;break
  case 'next':state.mes=idx()+1;break
+ case 'choose':{
+ selections.set(m,t)
+ spotlight(a,i)
+ document.querySelectorAll('.poster').forEach(x=>x.setAttribute('aria-pressed',x===b))
+ $('.rail').scrollTo({left:b.offsetLeft-($('.rail').clientWidth-b.offsetWidth)/2,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
+ return
+ }
  case 'toggle':t.vistos=done(t)?[]:Array.from({length:t.ep||1},(_,j)=>j+1);break
  case 'eps':return episodes(i)
  case 'episode':t.vistos=t.vistos.includes(n)?t.vistos.filter(k=>k!==n):[...t.vistos,n];episodes(i);break
@@ -140,34 +190,8 @@ document.addEventListener('click',async e=>{
  if(!was&&a.every(done)&&a.length&&['episode','toggle'].includes(cmd))notify('🎉 Vocês concluíram '+m.tema+'!')
  save();render()
 })
-function sky(){
- const c=$('canvas'),ctx=c.getContext('2d')
- c.width=960;c.height=460
- const g=ctx.createRadialGradient(730,235,162,730,235,670)
- ;['#ffdbc4','#ff4932','#ab101d','#4c0716','#1a0c14','#120d14'].forEach((col,i)=>g.addColorStop([0,.04,.16,.38,.76,1][i],col))
- ctx.fillStyle=g;ctx.fillRect(0,0,960,460)
- let seed=57
- const rnd=()=> (seed=(seed*16807)%2147483647)/2147483647
- for(let n=0;n<1250;n++){
- ctx.fillStyle='rgba(255,222,190,'+rnd()*.85+')';let r=rnd()**5*3+.6
- ctx.fillRect(rnd()*960,rnd()*460,r,r)
- }
- ctx.translate(730,235);ctx.rotate(-.39)
- function ring(start,end){
- for(let n=0;n<130;n++){
- ctx.beginPath();let r=226+rnd()**2*210
- ctx.ellipse(0,0,r,r*.177,0,start,end);ctx.strokeStyle='rgba(255,182,141,'+rnd()*.46+')';ctx.lineWidth=rnd()*2;ctx.stroke()
- }}
- ring(Math.PI,2*Math.PI)
- const planet=ctx.createRadialGradient(30,40,20,0,0,171)
- planet.addColorStop(0,'#080810');planet.addColorStop(.75,'#160b15');planet.addColorStop(.95,'#571023');planet.addColorStop(1,'#ff7551')
- ctx.fillStyle=planet;ctx.beginPath();ctx.arc(0,0,170,0,Math.PI*2);ctx.fill()
- ring(0,Math.PI)
- ctx.fillStyle='#fff3db';ctx.shadowColor='#ffbc73';ctx.shadowBlur=15
- ctx.fillRect(-278,40,160,3);ctx.fillRect(-173,16,3,51)
-}
 try{$('header span').textContent=localStorage.getItem(key+'-header')?.trim()||'Calendário Marvel'}catch{}
-render();sky()
+render()
 let last=now()
 setInterval(()=>{clock();if(last!==now()&&!dialog.open&&!document.activeElement.matches('textarea,input')){last=now();render()}},30000)
 if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>notify('Conecte-se para ativar o modo offline.'))

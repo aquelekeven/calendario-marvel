@@ -49,3 +49,51 @@ output{position:fixed;bottom:calc(90px + env(safe-area-inset-bottom));left:50%;t
 .win{color:var(--green);font-size:14px;margin-top:14px}
 @media(max-width:365px){body{padding-inline:10px}.center{font-size:17px}.check{font-size:14px}.ep{font-size:11px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+header{height:60px}
+header span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hero{padding:0;isolation:isolate;border:none;background:linear-gradient(140deg,#7c1622,#121218);border-radius:18px}
+#spot{position:relative;min-height:clamp(260px,71vw,330px);display:flex;align-items:end}
+.scene,#spot:after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#spot:after{content:"";background:linear-gradient(180deg,#09090f00 18%,#08081050 43%,#0b0b12e8 81%,#0c0c13)}
+.copy{position:relative;z-index:1;width:100%;padding:18px 15px}
+.copy small{display:inline-block;text-transform:uppercase;font-size:10px;letter-spacing:2px;border-left:3px solid var(--red);padding-left:7px;text-shadow:0 1px 4px black}
+h1{font:800 clamp(24px,6.8vw,35px)/1.05 -apple-system,BlinkMacSystemFont,Arial,sans-serif;letter-spacing:-1px;margin:7px 0 15px;transform:none;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+#actions{display:flex;gap:8px}
+#actions button{background:#ffffff26;border-radius:10px;font-size:14px;font-weight:650;color:white}
+#actions button:first-child{flex:1;background:white;color:#16161b;line-height:1.1}
+#actions button.done{background:var(--green)}
+#actions .ep{padding:0 10px}
+main{padding-top:10px}
+.rail{position:relative;display:flex;overflow-x:auto;scrollbar-width:none;gap:12px;padding:17px 18px 6px;margin:0 -18px;scroll-snap-type:x proximity;scroll-padding-inline:18px}
+.rail::-webkit-scrollbar{display:none}
+.poster{display:block;flex:none;width:clamp(103px,29vw,145px);align-self:flex-start;scroll-snap-align:center;text-align:left}
+.frame{position:relative;display:grid;place-items:center;background:linear-gradient(130deg,#561421,#222);aspect-ratio:2/3;width:100%;border-radius:11px;overflow:hidden;transition:transform .25s,opacity .25s,box-shadow .25s;transform:scale(.95);opacity:.8}
+.frame img{width:100%;height:100%;object-fit:cover;position:absolute}
+.frame b,.frame i,.frame u{position:absolute}
+.frame b{bottom:8px;left:7px;font-size:10px;background:#121218d9;padding:4px;border-radius:4px}
+.frame i{top:7px;right:7px;display:grid;place-items:center;background:var(--green);border-radius:50%;width:24px;height:24px;color:#121218}
+.frame u{height:4px;background:var(--green);bottom:0;left:0}
+.poster[aria-pressed=true] .frame{box-shadow:0 0 0 2px #111116,0 0 0 4px #ff4048;transform:none;opacity:1}
+.caption{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;color:#bebec8;font-size:12px;line-height:1.35;margin:10px 1px 0}
+.poster[aria-pressed=true] .caption{color:white;font-weight:bold}
+#total{padding:15px 0;border-block:1px solid var(--line)}
+#deadline{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:600;padding-top:15px}
+#time{color:#ff7979}
+@keyframes reveal{from{opacity:.35;transform:scale(1.055)}}
+@keyframes enter{from{opacity:0;transform:translateY(10px)}}
+@keyframes pop{0%{transform:scale(.76)}60%{transform:scale(1.1)}}
+@media(prefers-reduced-motion:no-preference){
+.scene{animation:reveal .55s ease-out}
+.copy,dialog[open],output:not([hidden]),.win{animation:enter .28s ease-out}
+#actions .done svg,.frame i,nav .active svg{animation:pop .32s ease-out}
+}
+@media(max-width:365px){.rail{margin:0 -10px;padding-inline:10px}#actions button{font-size:12px}}
+.rail:has(.poster:nth-child(4)) .poster{width:clamp(108px,32vw,144px)}
+.rail:has(.poster:nth-child(4)){scroll-snap-type:x proximity}
+.rail:has(.poster:nth-child(4)) .poster{scroll-snap-align:start}
+.rail:has(.poster:nth-child(4)) .poster[aria-pressed=true]{scroll-snap-align:center}
+.poster:focus-visible{outline:2px solid white;outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){
+.track div{transform-origin:left;animation:progress .45s cubic-bezier(.2,.7,.4,1)}
+}
+@keyframes progress{from{transform:scaleX(var(--from,1))}}
