@@ -194,4 +194,18 @@ try{$('header span').textContent=localStorage.getItem(key+'-header')?.trim()||'C
 render()
 let last=now()
 setInterval(()=>{clock();if(last!==now()&&!dialog.open&&!document.activeElement.matches('textarea,input')){last=now();render()}},30000)
-if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>notify('Conecte-se para ativar o modo offline.'))
+if('serviceWorker' in navigator){
+ const sw=navigator.serviceWorker
+ sw.ready.then(reg=>reg.active?.postMessage("warm"))
+ const refresh=()=>sw.register('./sw.js',{updateViaCache:'none'})
+ refresh().then(reg=>{
+   document.addEventListener('visibilitychange',()=>{
+     if(!document.hidden&&navigator.onLine)reg.update().catch(()=>{})
+   })
+ }).catch(()=>notify('Conecte-se para ativar o modo offline.'))
+ let active=sw.controller
+ sw.addEventListener('controllerchange',()=>{
+  if(active&&!dialog.open&&!document.activeElement.matches('input,textarea'))location.reload()
+  active=sw.controller
+ })
+}
